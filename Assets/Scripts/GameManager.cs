@@ -10,19 +10,13 @@ public class GameManager : MonoBehaviour
     public int score { get; private set; }
     public bool isGameOver { get; private set; }
 
-    private void Awake()
+    void Awake()
     {
-        if (Instance == null)
-        {
-            Instance = this;
-        }
-        else
-        {
-            Destroy(gameObject);
-        }
+        if (Instance == null) { Instance = this; }
+        else { Destroy(gameObject); }
     }
 
-    private void Start()
+    void Start()
     {
         NewGame();
     }
@@ -36,7 +30,7 @@ public class GameManager : MonoBehaviour
         StageManager.Instance.ResetStage();
         UIManager.Instance.ResetUI();
 
-        if (UIManager.Instance.inGame.activeInHierarchy) { AudioManager.Instance.PlayGameplayBGM(); }
+        if (UIManager.Instance.inGameUI.activeInHierarchy) { AudioManager.Instance.PlayGameplayBGM(); }
         else { AudioManager.Instance.PlayTitleBGM(); }
 
         if (board != null) board.ResetBoard();

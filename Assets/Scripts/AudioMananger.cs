@@ -12,7 +12,7 @@ public class AudioManager : MonoBehaviour
     public AudioClip titleBgm;
     public AudioClip gameplayBgm;
 
-    private void Awake()
+    void Awake()
     {
         if (Instance == null) { Instance = this; DontDestroyOnLoad(gameObject); }
         else { Destroy(gameObject); return; }
@@ -29,7 +29,7 @@ public class AudioManager : MonoBehaviour
 
     public void PlayGameplayBGM() => PlayBGM(gameplayBgm);
 
-    private void PlayBGM(AudioClip clip)
+    void PlayBGM(AudioClip clip)
     {
         if (bgmSource == null || clip == null) { return; }
 

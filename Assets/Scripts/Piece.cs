@@ -58,7 +58,7 @@ public class Piece : MonoBehaviour
         }
     }
 
-    private void Update()
+    void Update()
     {
         if (GameManager.Instance != null && GameManager.Instance.isGameOver) return;
 
@@ -91,7 +91,7 @@ public class Piece : MonoBehaviour
         board.Set(this);
     }
 
-    private void HandleMoveInputs()
+    void HandleMoveInputs()
     {
         if (Input.GetKey(softDrop))
         {
@@ -107,7 +107,7 @@ public class Piece : MonoBehaviour
         else if (Input.GetKey(right)) Move(Vector2Int.right);
     }
 
-    private void Step()
+    void Step()
     {
         stepTime = Time.time + stepDelay;
         Move(Vector2Int.down);
@@ -118,7 +118,7 @@ public class Piece : MonoBehaviour
         }
     }
 
-    private void HardDrop()
+    void HardDrop()
     {
         while (Move(Vector2Int.down))
         {
@@ -128,7 +128,7 @@ public class Piece : MonoBehaviour
         Lock();
     }
 
-    private void Lock()
+    void Lock()
     {
         board.Set(this);
         bool isTSpin = board.CheckTSpin(this);
@@ -136,7 +136,7 @@ public class Piece : MonoBehaviour
         board.SpawnPiece();
     }
 
-    private bool Move(Vector2Int translation)
+    bool Move(Vector2Int translation)
     {
         Vector3Int newPosition = position + (Vector3Int)translation;
 
@@ -152,7 +152,7 @@ public class Piece : MonoBehaviour
         return false;
     }
 
-    private void Rotate(int direction)
+    void Rotate(int direction)
     {
         int originalRotation = rotationIndex;
         rotationIndex = Wrap(rotationIndex + direction, 0, 4);
@@ -170,7 +170,7 @@ public class Piece : MonoBehaviour
         }
     }
 
-    private void ApplyRotationMatrix(int direction)
+    void ApplyRotationMatrix(int direction)
     {
         float[] matrix = Data.RotationMatrix;
         int steps = Mathf.Abs(direction);

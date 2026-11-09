@@ -24,6 +24,7 @@ public class StageManager : MonoBehaviour
     public float maxDropDelay = 0.8f;
     public float infectionInterval = 6f;
     public Tile infectedTile;
+    public Tile purifyingTile;
     public float earthquakeInterval = 10f;
 
     [Header("Stage Status")]
@@ -31,15 +32,18 @@ public class StageManager : MonoBehaviour
     public int clearedLines { get; private set; }
     public bool isStageCleared { get; private set; }
 
-    private float infectionTimer;
-    private float earthquakeTimer;
-    private Vector3 originalCameraPos;
-    private Camera mainCamera;
+    [Header("Active Random Gimmicks (Debug View)")]
+    public List<GimmickType> activeGimmicks = new List<GimmickType>();
+
+    float infectionTimer;
+    float earthquakeTimer;
+    Vector3 originalCameraPos;
+    Camera mainCamera;
 
     // 감염 블록 좌표 탐색용 버퍼 (GC Alloc 예방)
-    private readonly List<Vector3Int> occupiedPositionsBuffer = new List<Vector3Int>(200);
+    readonly List<Vector3Int> occupiedPositionsBuffer = new List<Vector3Int>(200);
 
-    private void Awake()
+    void Awake()
     {
         if (Instance == null)
         {
@@ -51,7 +55,7 @@ public class StageManager : MonoBehaviour
         }
     }
 
-    private void Start()
+    void Start()
     {
         mainCamera = Camera.main;
         if (mainCamera != null)
@@ -78,11 +82,72 @@ public class StageManager : MonoBehaviour
         infectedTile = data.infectedTile;
         earthquakeInterval = data.earthquakeInterval;
 
+        activeGimmicks.Clear();
+        if (sealIBlock) activeGimmicks.Add(GimmickType.SealIBlock);
+        if (variableDropSpeed) activeGimmicks.Add(GimmickType.VariableDropSpeed);
+        if (isTimeAttack) activeGimmicks.Add(GimmickType.TimeAttack);
+        if (infectedBlock) activeGimmicks.Add(GimmickType.InfectedBlock);
+        if (earthquake) activeGimmicks.Add(GimmickType.Earthquake);
+        if (disableHardDrop) activeGimmicks.Add(GimmickType.DisableHardDrop);
+
         UIManager.Instance.UpdateStageIcon(data.stageIcon);
+        UIManager.Instance.UpdateActiveGimmickIcons(activeGimmicks);
 
         ResetStage();
     }
 
+    public void ApplyRandomModeData(ModeData modeData)
+    {
+        ResetAllGimmickFlags();
+        activeGimmicks.Clear();
+
+        targetLines = modeData.targetLines;
+        timeAttackLimit = modeData.timeAttackLimit;
+        minDropDelay = modeData.minDropDelay;
+        maxDropDelay = modeData.maxDropDelay;
+        infectionInterval = modeData.infectionInterval;
+        earthquakeInterval = modeData.earthquakeInterval;
+
+        List<GimmickType> pool = new List<GimmickType>(modeData.gimmickPool);
+        int pickCount = Mathf.Min(modeData.randomGimmickCount, pool.Count);
+
+        for (int i = 0; i < pickCount; i++)
+        {
+            int randIndex = Random.Range(i, pool.Count);
+            GimmickType selected = pool[randIndex];
+            pool[randIndex] = pool[i];
+            pool[i] = selected;
+
+            activeGimmicks.Add(selected);
+            EnableGimmickFlag(selected);
+        }
+
+        UIManager.Instance.UpdateActiveGimmickIcons(activeGimmicks);
+        Debug.Log($"[{modeData.modeTitle}] 적용된 랜덤 기믹: {string.Join(", ", activeGimmicks)}");
+    }
+
+    void ResetAllGimmickFlags()
+    {
+        sealIBlock = false;
+        variableDropSpeed = false;
+        isTimeAttack = false;
+        infectedBlock = false;
+        earthquake = false;
+        disableHardDrop = false;
+    }
+
+    void EnableGimmickFlag(GimmickType type)
+    {
+        switch (type)
+        {
+            case GimmickType.SealIBlock: sealIBlock = true; break;
+            case GimmickType.VariableDropSpeed: variableDropSpeed = true; break;
+            case GimmickType.TimeAttack: isTimeAttack = true; break;
+            case GimmickType.InfectedBlock: infectedBlock = true; break;
+            case GimmickType.Earthquake: earthquake = true; break;
+            case GimmickType.DisableHardDrop: disableHardDrop = true; break;
+        }
+    }
     public void ResetStage()
     {
         clearedLines = 0;
@@ -93,7 +158,7 @@ public class StageManager : MonoBehaviour
         stageTimer = isTimeAttack ? timeAttackLimit : 0f;
     }
 
-    private void Update()
+    void Update()
     {
         if (isStageCleared || GameManager.Instance.isGameOver) return;
 
@@ -104,7 +169,7 @@ public class StageManager : MonoBehaviour
     }
 
     #region Timer & Line Clear Logic
-    private void UpdateTimer()
+    void UpdateTimer()
     {
         if (isTimeAttack)
         {
@@ -134,7 +199,7 @@ public class StageManager : MonoBehaviour
         }
     }
 
-    private void StageClear()
+    void StageClear()
     {
         isStageCleared = true;
         Time.timeScale = 0f;
@@ -143,7 +208,7 @@ public class StageManager : MonoBehaviour
     #endregion
 
     #region Gimmick Logic
-    private void HandleVariableDropSpeed()
+    void HandleVariableDropSpeed()
     {
         if (!variableDropSpeed) return;
 
@@ -154,7 +219,7 @@ public class StageManager : MonoBehaviour
         piece.stepDelay = Mathf.Lerp(minDropDelay, maxDropDelay, t);
     }
 
-    private void HandleInfection()
+    void HandleInfection()
     {
         if (!infectedBlock) return;
 
@@ -166,10 +231,10 @@ public class StageManager : MonoBehaviour
         }
     }
 
-    private void SpreadInfection()
+    void SpreadInfection()
     {
         Board board = GameManager.Instance.board;
-        if (board == null) return;
+        if (board == null || infectedTile == null) return;
 
         RectInt bounds = board.Bounds;
         occupiedPositionsBuffer.Clear();
@@ -179,7 +244,10 @@ public class StageManager : MonoBehaviour
             for (int y = bounds.yMin; y < bounds.yMax; y++)
             {
                 Vector3Int pos = new Vector3Int(x, y, 0);
-                if (board.tilemap.HasTile(pos))
+                TileBase tile = board.tilemap.GetTile(pos);
+
+                // 타일이 존재하고, 이미 오염되었거나 정화 중인 타일은 제외
+                if (tile != null && tile != infectedTile && tile != purifyingTile)
                 {
                     occupiedPositionsBuffer.Add(pos);
                 }
@@ -192,8 +260,7 @@ public class StageManager : MonoBehaviour
             board.tilemap.SetTile(targetPos, infectedTile);
         }
     }
-
-    private void HandleEarthquake()
+    void HandleEarthquake()
     {
         if (!earthquake) return;
 
@@ -205,7 +272,7 @@ public class StageManager : MonoBehaviour
         }
     }
 
-    private IEnumerator EarthquakeRoutine()
+    IEnumerator EarthquakeRoutine()
     {
         float duration = 0.5f;
         float elapsed = 0f;
@@ -232,7 +299,7 @@ public class StageManager : MonoBehaviour
         ShiftBoardRows();
     }
 
-    private void ShiftBoardRows()
+    void ShiftBoardRows()
     {
         Board board = GameManager.Instance.board;
         if (board == null) return;

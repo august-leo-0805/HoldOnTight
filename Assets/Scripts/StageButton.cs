@@ -6,7 +6,7 @@ public class StageButton : MonoBehaviour
     public Image backgroundImage;
     public Button button;
 
-    private StageData stageData;
+    StageData stageData;
 
     public void Setup(StageData data)
     {
@@ -20,7 +20,7 @@ public class StageButton : MonoBehaviour
         }
     }
 
-    private void UpdateStageUI()
+    void UpdateStageUI()
     {
         if (backgroundImage != null && stageData != null)
         {
@@ -28,7 +28,7 @@ public class StageButton : MonoBehaviour
         }
     }
 
-    private void OnStageButtonClicked()
+    void OnStageButtonClicked()
     {
         if (stageData == null) return;
 
